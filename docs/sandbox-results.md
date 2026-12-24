@@ -1,7 +1,7 @@
 # Sandbox results: what was measured
 
 **Third-party model (Jev) in our sandbox.** These numbers describe Jev classifying our test cases. They are not
-the accuracy of the Safe Signal live pipeline, which does not use Jev.
+the accuracy of the Guardian live pipeline, which does not use Jev.
 
 All values are CLAIMED: copied from a saved run summary, not re-run since the hackathon.
 

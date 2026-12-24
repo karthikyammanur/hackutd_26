@@ -1,13 +1,17 @@
-# Safe Signal
+# Guardian
+
+Built for T-Mobile's Safe Signal challenge at HackUTD 2026.
 
 **Scam protection for the part of the call a spam label can't cover: the conversation itself.**
-A HackUTD 2026 prototype for the T-Mobile track, built overnight on November 7 and 8, 2026.
+A prototype built overnight on November 7 and 8, 2026.
+
+The code, package names, deployed URLs and on-screen text use "safe-signal" or "Safe Signal", after the challenge name.
 
 **Devpost:** [xoxo-jsp9bv](https://devpost.com/software/xoxo-jsp9bv) · **Demo video:** [YouTube](https://www.youtube.com/watch?v=YUjC0lZ079k)
 
 Submitted code: tag [`hackutd-2026-submission`](https://github.com/karthikyammanur/hackutd_26/tree/hackutd-2026-submission). Later commits are post-hackathon cleanup (README, docs, lint, offline demo); no behavior changes.
 
-Safe Signal follows a call that is not already labelled as a scam. It combines what the caller asks for (card
+Guardian follows a call that is not already labelled as a scam. It combines what the caller asks for (card
 details, a one-time code, money moved to a "safe" account) with what happens on the phone (a bank code arriving
 mid-call, a SIM change attempt), warns the customer with a reason and three choices, and never hangs up. After
 the call it runs follow-up steps: account hold (simulated), callback, recovery message and evidence summary.
@@ -20,7 +24,7 @@ Carriers label known spam before it rings, but a scam on an unlabeled call succe
 T-Mobile also offers banking (T-Mobile Money,
 [announced in 2025](https://www.androidauthority.com/t-mobile-money-migration-t-life-3581990/) as moving into
 T-Life), putting it close to both the call and the account a scammer wants.
-Safe Signal covers the call before (screen the number), during (warn the customer) and after (follow up).
+Guardian covers the call before (screen the number), during (warn the customer) and after (follow up).
 
 ![Console during a scripted test call, at the alert](docs/images/console-live-call.png)
 
@@ -44,6 +48,9 @@ python scripts/demo.py real_bank_callback     # real bank callback: no alert
 ```
 
 ## How it works
+
+Guardian is the whole product. **Call Guardian** is one node in its agent graph: the one where Nemotron reads the
+conversation for risky asks.
 
 ```mermaid
 flowchart LR
