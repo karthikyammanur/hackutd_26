@@ -3,7 +3,9 @@
 **Scam protection for the part of the call a spam label can't cover: the conversation itself.**
 A HackUTD 2026 prototype for the T-Mobile track, built overnight on November 7 and 8, 2026.
 
-**Devpost:** [add link] · **Demo video:** [add link]
+**Devpost:** [xoxo-jsp9bv](https://devpost.com/software/xoxo-jsp9bv) · **Demo video:** [YouTube](https://www.youtube.com/watch?v=YUjC0lZ079k)
+
+Submitted code: tag [`hackutd-2026-submission`](https://github.com/karthikyammanur/hackutd_26/tree/hackutd-2026-submission). Later commits are post-hackathon cleanup (README, docs, lint, offline demo); no behavior changes.
 
 Safe Signal follows a call that is not already labelled as a scam. It combines what the caller asks for (card
 details, a one-time code, money moved to a "safe" account) with what happens on the phone (a bank code arriving
