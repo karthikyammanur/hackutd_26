@@ -2,6 +2,8 @@
 
 React and Vite, hosted as a static-assets Cloudflare Worker.
 
+`npm run dev` forwards `/tlife-api` to the deployed demo (see `vite.config.ts`), so test calls send notices there.
+
 ```bash
 npm run dev      # local dev server
 npm run build    # typecheck, then build to dist/

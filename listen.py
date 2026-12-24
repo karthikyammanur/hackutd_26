@@ -5,11 +5,11 @@ Prints one line per finished chunk:
   [me]     <what the default microphone hears>
 
 Usage:
-  python scripts/listen.py --devices
-  python scripts/listen.py --seconds 12
-  python scripts/listen.py --device "Speakers (Realtek(R) Audio) [Loopback]"
-  python scripts/listen.py --no-mic
-  python scripts/listen.py --mic "Microphone Array"
+  python listen.py --devices
+  python listen.py --seconds 12
+  python listen.py --device "Speakers (Realtek(R) Audio) [Loopback]"
+  python listen.py --no-mic
+  python listen.py --mic "Microphone Array"
 """
 
 import argparse

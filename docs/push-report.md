@@ -1,5 +1,8 @@
 # Push report: `l4-5-live-bridge`
 
+> Historical snapshot from 09:30 on November 8, 2026. Later commits added the web console, T-Life, the sandbox and the
+> card-fraud scenario, so much of this no longer describes the branch. See README.md.
+
 2026-11-08, 09:30 CST. Base: `main` at `8594805`. Author: karthikyammanur (Lane 4, L4-5).
 This file describes the latest push; overwrite it on the next one.
 

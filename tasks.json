@@ -1,4 +1,5 @@
 {
+  "note": "Hackathon snapshot. Statuses were not updated at the end (for example, a web console and real adapters exist). See README.md and PROGRESS.md.",
   "rules": "Status only moves todo -> doing -> done. Mark done only when done_when is verified. Never edit others' rows.",
   "tasks": [
     {

@@ -2,14 +2,15 @@
 
 Update on every merge: newest at the top, one line each. Anyone (or a fresh agent session) should be able to pick up from here.
 
-## Now
-| Lane | Working on | Blocked by |
-| --- | --- | --- |
-| Lead | Contracts freeze, repo setup | |
-| 1 Agents | L1-5 swap mocks for lane 4 adapters | lane 4 real adapters (L4-4) |
-| 2 Decision + data | L2-5 re-run through the real graph; everything else in the lane is done | L1-3 during graph |
-| 3 Web | L3-1 replay | |
-| 4 Platform + demo | L4-1 spikes | |
+## Final state (written after the hackathon, December 2026)
+The hackathon is over; the log and gates below are kept as written and are not current.
+
+- Built: the graph, API, live-call bridge, Photon and ElevenLabs adapters, web console, T-Life demo, sandbox, eval set.
+- Not done: the decision rules and signals in `services/agents/decision/` and `signals/` are not wired into the live graph
+  (it uses `graph/stubs.py`), there is no database for live calls, and the live graph was never scored with Nemotron.
+- Team testing notes (not recorded elsewhere in the repo): a hero1 replay with real adapters delivered the alert, took the
+  reply "1", sent the recovery text and rang the follow-up call. A bridge test against the live API reached alert.
+  A full live ElevenLabs call during judging is unconfirmed.
 
 ## Log
 - 2026-11-08 L4: ElevenLabs callback agent is now "Safe Signal Follow-up" (first message {{callback_script}}, never claims to be the bank, no personal-info questions or identity checks) with a transfer_to_number tool to DEMO_BANK_NUMBER (conference, only on a clear yes). PhotonComms.transfer records the agent's transfer instead of raising. DEMO_* numbers must be E.164: a placeholder fails real_tools() with the variable's name.

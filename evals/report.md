@@ -1,5 +1,9 @@
 # Safe Signal eval report
 
+> Written before the graph existed. The graph now exists: replaying this set through it offline, with a keyword check in
+> place of Nemotron, gives 14.3% catch at `alert` (10/70) and 1.8% false alerts (1/55), measured December 2026. The graph
+> uses `graph/stubs.py` for scoring, not the code measured below. It has not been scored with Nemotron.
+
 **Lane 2 baseline: the 80% catch-rate gate failed.** These numbers were measured without the real Call Guardian, so treat them as a floor. Don't quote them on the Devpost without saying so (R18).
 
 | Metric, on the frozen eval set | Signals only | Signals + keyword stand-in | Target |

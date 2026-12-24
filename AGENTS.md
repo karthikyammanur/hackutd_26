@@ -1,5 +1,7 @@
 # Safe Signal: agent and teammate map
 
+Hackathon working document: some of it describes plans. README.md says what was built.
+
 Read this first, every session. It is a map, not a manual: details live in `context/`.
 
 ## What we're building (one paragraph)
