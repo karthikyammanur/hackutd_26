@@ -3,12 +3,22 @@
 **Scam protection for the part of the call a spam label can't cover: the conversation itself.**
 A HackUTD 2026 prototype for the T-Mobile track, built overnight on November 7 and 8, 2026.
 
+**Devpost:** [add link] · **Demo video:** [add link]
+
 Safe Signal follows a call that is not already labelled as a scam. It combines what the caller asks for (card
 details, a one-time code, money moved to a "safe" account) with what happens on the phone (a bank code arriving
 mid-call, a SIM change attempt), warns the customer with a reason and three choices, and never hangs up. After
 the call it runs follow-up steps: account hold (simulated), callback, recovery message and evidence summary.
 
 This is a hackathon demo, not a carrier integration.
+
+## Why
+
+Carriers label known spam before it rings, but a scam on an unlabeled call succeeds in the conversation itself.
+T-Mobile also offers banking (T-Mobile Money,
+[announced in 2025](https://www.androidauthority.com/t-mobile-money-migration-t-life-3581990/) as moving into
+T-Life), putting it close to both the call and the account a scammer wants.
+Safe Signal covers the call before (screen the number), during (warn the customer) and after (follow up).
 
 ![Console during a scripted test call, at the alert](docs/images/console-live-call.png)
 
@@ -70,6 +80,23 @@ replay and tests only.
 **MEASURED** rows were run from this repository on December 23, 2026. **CLAIMED** rows are copied from files
 written during the hackathon and were not re-run.
 
+### What works
+
+- **Tests (MEASURED):** 567 passed, 0 failed, 17 skipped because they need the Nemotron servers. Covers the Python,
+  web, T-Life and sandbox suites.
+- **Agent graph:** 15 nodes covering the call and the follow-up.
+- **Fixture replay (MEASURED, offline keyword check):** alerts on both scam calls and stays quiet on the real bank
+  and real T-Mobile care calls. A doctor's office call gets a silent on-screen nudge.
+- **Live phone tests (from team testing notes, not otherwise recorded in this repository):**
+  - A replay of the fake bank call with real adapters delivered the alert text to a teammate's phone, the reply "1"
+    reached the API, the recovery text arrived, and the follow-up call rang that phone.
+  - A separate bridge test against the live API reached `alert`.
+  - **A full live ElevenLabs call during judging is unconfirmed.**
+
+```
+python -m services.agents.graph.runner evals/fixtures --offline --show
+```
+
 ### Detection on the frozen eval set (125 synthetic calls: 70 scam, 55 benign)
 
 | Pipeline | Scams reaching `alert` | Benign calls reaching `alert` | Kind |
@@ -96,26 +123,10 @@ python evals/run_eval.py --cases data/eval --preds preds.jsonl
 | Nemotron deep call | 712 / 1634 ms | CLAIMED, `PROGRESS.md` |
 | Call Guardian check (12 checks) | 546 / 1137 ms | CLAIMED, `PROGRESS.md` |
 
-### Sandbox: third-party model (Jev) in our sandbox
+### Sandbox
 
-200 mostly generated calls and texts. This measures Jev, **not the Safe Signal live pipeline**.
-
-| Metric | Value | Kind |
-| --- | --- | --- |
-| Scams rated dangerous | 99.1% (112/113) | CLAIMED |
-| Benign rated dangerous | 14.6% (12/82) | CLAIMED |
-| Benign rated uncertain | 20.7% (17/82) | CLAIMED |
-
-Source and limits: [docs/sandbox-results.md](docs/sandbox-results.md).
-
-### What was seen working live
-
-From team testing notes (not otherwise recorded in this repository):
-
-- A replay of the fake bank call with real adapters delivered the alert text to a teammate's phone, the reply "1"
-  reached the API, the recovery text arrived, and the follow-up call rang that phone.
-- A separate bridge test against the live API reached `alert`.
-- **A full live ElevenLabs call during judging is unconfirmed.**
+A third-party model (Jev) in our sandbox, not the live pipeline: 99.1% of scams and 14.6% of benign cases rated
+dangerous (CLAIMED). Details and limits: [docs/sandbox-results.md](docs/sandbox-results.md).
 
 ## What is simulated
 
@@ -145,8 +156,8 @@ real call path needs ElevenLabs, Photon and Nemotron accounts: see [docs/integra
 | Who | Built |
 | --- | --- |
 | [karthikyammanur](https://github.com/karthikyammanur) | Agent graph and nodes, Nemotron client and prompts, API and live-call bridge, Photon and ElevenLabs adapters, Android app, connecting the console to real calls |
-| aarohCodes | Decision rules, caller screen and signal watcher, synthetic data and eval set, red-team tests, Lean proofs |
-| Berny-ft | Web console, T-Life demo, sandbox test bench and evidence store |
-| **[TEAMMATE NAME]** | Live-listening work in their own clone, not included in this repository |
+| [aarohCodes](https://github.com/aarohCodes) | Decision rules, caller screen and signal watcher, synthetic data and eval set, red-team tests, Lean proofs |
+| [Berny-ft](https://github.com/Berny-ft) | Web console, T-Life demo, sandbox test bench and evidence store |
+| [praditya](https://github.com/pfarell) | Live-listening work in their own clone, not included in this repository |
 
 Many commits were written with AI coding assistants; see the co-author trailers in the git history.
