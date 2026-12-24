@@ -86,7 +86,9 @@ def bucket(seconds: float | None, size: int = 15) -> int | None:
 
 
 def incident_id_for(run_id: str, case_id: str, model: str) -> str:
-    return uuid.uuid5(INCIDENT_NAMESPACE, f"{run_id}|{case_id}|{model}").hex  # the store's accepted hash format
+    return uuid.uuid5(
+        INCIDENT_NAMESPACE, f"{run_id}|{case_id}|{model}"
+    ).hex  # the store's accepted hash format
 
 
 def occurred_hour_for(incident_id: str, anchor: datetime) -> str:
@@ -119,7 +121,9 @@ def to_incident(result: dict, run_id: str, anchor: datetime) -> dict | None:
         key=lambda s: (-s["strength"], s["signal"]),
     )
     # Per-frame history isn't kept by the sandbox, so the only measured point is the first dangerous rating.
-    timeline = [] if first is None else [{"seq": 0, "t_bucket_s": bucket(first), "tier": "dangerous", "risk": risk}]
+    timeline = (
+        [] if first is None else [{"seq": 0, "t_bucket_s": bucket(first), "tier": "dangerous", "risk": risk}]
+    )
     # No summary here: the evidence store writes it from these fields and refuses client-supplied text.
     return {
         "incident_id": incident_id,
@@ -160,7 +164,9 @@ def assert_safe(incident: dict) -> None:
         raise PrivacyError(f"unexpected fields: {sorted(extra)}")
     if incident["caller_cluster"] is not None:
         raise PrivacyError("caller_cluster must stay null for synthetic data")
-    for text in _strings({k: v for k, v in incident.items() if k not in ("occurred_hour", "incident_id")}):  # generated here
+    for text in _strings(
+        {k: v for k, v in incident.items() if k not in ("occurred_hour", "incident_id")}
+    ):  # generated here
         if any(pattern.search(text) for pattern in _UNSAFE_TEXT):
             raise PrivacyError(f"sensitive pattern in field value of {incident['incident_id']}")
 
@@ -220,7 +226,9 @@ class HttpResults:
 
 
 def _get_json(url: str, password: str) -> dict:
-    request = urllib.request.Request(url, headers={"authorization": f"Bearer {password}", "user-agent": "safe-signal-backfill/0.1"})
+    request = urllib.request.Request(
+        url, headers={"authorization": f"Bearer {password}", "user-agent": "safe-signal-backfill/0.1"}
+    )
     with urllib.request.urlopen(request, timeout=60) as response:
         return json.loads(response.read())
 
@@ -229,7 +237,11 @@ def http_post(url: str, password: str, body: dict) -> dict:
     request = urllib.request.Request(
         url,
         data=json.dumps(body).encode(),
-        headers={"authorization": f"Bearer {password}", "content-type": "application/json", "user-agent": "safe-signal-backfill/0.1"},
+        headers={
+            "authorization": f"Bearer {password}",
+            "content-type": "application/json",
+            "user-agent": "safe-signal-backfill/0.1",
+        },
         method="POST",
     )
     for attempt in range(5):
@@ -238,7 +250,9 @@ def http_post(url: str, password: str, body: dict) -> dict:
                 return json.loads(response.read())
         except urllib.error.HTTPError as error:
             if error.code != 429 and error.code < 500:
-                raise RuntimeError(f"evidence store refused the batch: HTTP {error.code} {error.read()[:300]!r}") from error
+                raise RuntimeError(
+                    f"evidence store refused the batch: HTTP {error.code} {error.read()[:300]!r}"
+                ) from error
         except urllib.error.URLError:
             pass
         time.sleep(2**attempt)
@@ -334,7 +348,12 @@ def run_backfill(
     if report["stopped"] == "max_incidents":
         flush()
     state.save()
-    return report | {"sent": sent, "skipped": skipped, "rows_today": state.rows_today, "rows_per_incident": state.rows_per_incident}
+    return report | {
+        "sent": sent,
+        "skipped": skipped,
+        "rows_today": state.rows_today,
+        "rows_per_incident": state.rows_per_incident,
+    }
 
 
 def read_env_value(path: Path, key: str) -> str:
@@ -348,14 +367,21 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--run", help="sandbox run id, read through the export route")
     parser.add_argument("--markers", type=Path, help="saved markers.json instead of the export route")
-    parser.add_argument("--run-label", help="id namespace for --markers, defaults to the file's parent directory")
+    parser.add_argument(
+        "--run-label", help="id namespace for --markers, defaults to the file's parent directory"
+    )
     parser.add_argument("--model", default="jev-latest", help="one incident per case, from this model")
     parser.add_argument("--max-incidents", type=int)
     parser.add_argument("--budget", type=int, default=DAILY_ROW_LIMIT - RESERVED_ROWS)
     parser.add_argument("--sandbox-url", default="https://safe-signal-sandbox.berenis-fopa.workers.dev")
-    parser.add_argument("--evidence-url", default=os.environ.get("EVIDENCE_URL", "https://safe-signal-evidence.berenis-fopa.workers.dev"))
+    parser.add_argument(
+        "--evidence-url",
+        default=os.environ.get("EVIDENCE_URL", "https://safe-signal-evidence.berenis-fopa.workers.dev"),
+    )
     parser.add_argument("--state", type=Path, default=HERE / ".state.json")
-    parser.add_argument("--corpus-scan", action="store_true", help="also check every batch against local corpus text")
+    parser.add_argument(
+        "--corpus-scan", action="store_true", help="also check every batch against local corpus text"
+    )
     args = parser.parse_args()
     if not args.run and not args.markers:
         raise SystemExit("Give --run or --markers")
@@ -376,7 +402,9 @@ def main() -> int:
     if args.corpus_scan:
         from pii_scan import CorpusScanner
 
-        scan = CorpusScanner.from_files(sorted((SANDBOX / "corpus" / "out").glob("generated_*.jsonl"))).check_batch
+        scan = CorpusScanner.from_files(
+            sorted((SANDBOX / "corpus" / "out").glob("generated_*.jsonl"))
+        ).check_batch
     report = run_backfill(
         results,
         run_id,

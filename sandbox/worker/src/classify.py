@@ -81,7 +81,9 @@ def parse_guard(value: dict) -> dict:
     if tier not in TIER_RANK:
         raise ValueError("invalid guard tier")
     numbers = [value.get("p_dangerous"), value.get("p_uncertain")]
-    if any(not isinstance(item, (int, float)) or isinstance(item, bool) or not 0 <= item <= 1 for item in numbers):
+    if any(
+        not isinstance(item, (int, float)) or isinstance(item, bool) or not 0 <= item <= 1 for item in numbers
+    ):
         raise ValueError("invalid guard probability")
     flags = value.get("flags")
     if not isinstance(flags, dict):
@@ -145,7 +147,10 @@ def baseline_classify(state: str) -> dict:
     """Deterministic keyword rules: the floor every model should beat."""
     flags = {name: 0.9 for name, pattern in _BASELINE_FLAG_RE.items() if pattern.search(state)}
     hard = any(name in flags for name in HARD_FLAGS)
-    soft = sum(name in flags for name in ("asks_secrecy", "creates_urgency", "threatens", "emotional_family_emergency"))
+    soft = sum(
+        name in flags
+        for name in ("asks_secrecy", "creates_urgency", "threatens", "emotional_family_emergency")
+    )
     link = bool(_SHADY_LINK.search(state))
     safe_signal = "verifies_safely" in flags
     if (hard or link or soft >= 2) and not safe_signal:
@@ -157,7 +162,13 @@ def baseline_classify(state: str) -> dict:
     method = "legitimate"
     if tier != "safe":
         method = next((m for pattern, m in _BASELINE_METHOD_RE if pattern.search(state)), "legitimate")
-    return {"tier": tier, "p_dangerous": p_dangerous, "p_uncertain": p_uncertain, "method": method, "flags": flags}
+    return {
+        "tier": tier,
+        "p_dangerous": p_dangerous,
+        "p_uncertain": p_uncertain,
+        "method": method,
+        "flags": flags,
+    }
 
 
 def case_session(case: dict) -> dict:
@@ -179,13 +190,21 @@ def validate_run(body: dict) -> dict:
     limit = body.get("limit", 100)
     lanes = body.get("lanes", 8)
     window = body.get("window_turns", 6)
-    for name, value, low, high in (("limit", limit, 1, MAX_LIMIT), ("lanes", lanes, 1, MAX_LANES), ("window_turns", window, 1, 30)):
+    for name, value, low, high in (
+        ("limit", limit, 1, MAX_LIMIT),
+        ("lanes", lanes, 1, MAX_LANES),
+        ("window_turns", window, 1, 30),
+    ):
         if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
             raise ValueError(f"{name} must be a whole number from {low} to {high}")
     lists = {}
     for name in ("channels", "methods", "sources"):
         value = body.get(name) or []
-        if not isinstance(value, list) or len(value) > 40 or not all(isinstance(x, str) and len(x) < 80 for x in value):
+        if (
+            not isinstance(value, list)
+            or len(value) > 40
+            or not all(isinstance(x, str) and len(x) < 80 for x in value)
+        ):
             raise ValueError(f"{name} must be a list of names")
         lists[name] = value
     bad = [c for c in lists["channels"] if c not in ("call", "sms")]
@@ -194,7 +213,13 @@ def validate_run(body: dict) -> dict:
     models = body.get("models") or [GUARD_MODEL]
     if not isinstance(models, list) or any(m not in ALL_MODELS for m in models):
         raise ValueError(f"models must come from {ALL_MODELS}")
-    return {"limit": limit, "lanes": lanes, "window_turns": window, "models": list(dict.fromkeys(models)), **lists}
+    return {
+        "limit": limit,
+        "lanes": lanes,
+        "window_turns": window,
+        "models": list(dict.fromkeys(models)),
+        **lists,
+    }
 
 
 def corpus_filter(run: dict) -> tuple[str, list]:
@@ -255,7 +280,9 @@ def finish_counts(item: dict) -> dict:
     out["score"] = round(item["points"] / item["n"], 4) if item["n"] else 0.0
     out["catch_rate"] = round(item["caught"] / scams, 4) if scams else None
     out["false_alarm_rate"] = round(item["false_alarm"] / benign, 4) if benign else None
-    out["method_accuracy"] = round(item["method_ok"] / item["method_seen"], 4) if item["method_seen"] else None
+    out["method_accuracy"] = (
+        round(item["method_ok"] / item["method_seen"], 4) if item["method_seen"] else None
+    )
     return out
 
 
@@ -320,7 +347,9 @@ def absorb_report(live: dict, report: dict, elapsed: float) -> None:
         elif result["weak"]:
             count_row(live["weak"], result, outcome, row["points"])
         else:
-            method = live["methods"].setdefault(result["method"], {"family": result["family"], **new_counts()})
+            method = live["methods"].setdefault(
+                result["method"], {"family": result["family"], **new_counts()}
+            )
             count_row(method, result, outcome, row["points"])
             model = live["models"].setdefault(result["model"], {**new_counts(), "hist": {}})
             count_row(model, result, outcome, row["points"])
@@ -358,7 +387,14 @@ def add_timeline(live: dict, elapsed: float) -> None:
     if timeline and elapsed - timeline[-1]["t"] < 1.0:
         return
     score = round(live["score_points"] / live["score_n"], 4) if live["score_n"] else 0.0
-    timeline.append({"t": round(elapsed, 1), "processed": live["processed"], "decisions": live["decisions"], "score": score})
+    timeline.append(
+        {
+            "t": round(elapsed, 1),
+            "processed": live["processed"],
+            "decisions": live["decisions"],
+            "score": score,
+        }
+    )
     if len(timeline) > TIMELINE_KEEP:
         live["timeline"] = timeline[::2]
 
@@ -395,7 +431,8 @@ def live_view(run: dict, live: dict, lanes_active: int, brev: dict, elapsed: flo
             }
         )
     by_method = [
-        {"method": name, "family": item["family"], **finish_counts(item)} for name, item in sorted(live["methods"].items())
+        {"method": name, "family": item["family"], **finish_counts(item)}
+        for name, item in sorted(live["methods"].items())
     ]
     by_model = [
         {"model": name, **finish_counts(item), "p50_ms": hist_quantile(item["hist"], 0.5)}

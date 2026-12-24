@@ -26,14 +26,13 @@ from pathlib import Path
 from urllib.parse import parse_qs
 
 import httpx
-from evidence import EvidenceStore
 from classify import (
     ALL_MODELS,
     BASELINE,
     BREV_MODELS,
     DIRECT_SYSTEM,
-    HARD_FLAGS,
     GUARD_MODEL,
+    HARD_FLAGS,
     JEV_MODELS,
     RESCORE_TIER_SQL,
     absorb_report,
@@ -54,6 +53,7 @@ from classify import (
     step_add,
     validate_run,
 )
+from evidence import EvidenceStore
 from pipeline import (
     AGENT_SYSTEM,
     CHECK_SYSTEM,
@@ -259,7 +259,11 @@ class Service:
         self.schedule_evidence()
 
     async def shutdown(self) -> None:
-        tasks = [t for group in self.lanes.values() for t in group] + list(self.drivers.values()) + list(self.background)
+        tasks = (
+            [t for group in self.lanes.values() for t in group]
+            + list(self.drivers.values())
+            + list(self.background)
+        )
         if self.watchdog:
             tasks.append(self.watchdog)
         for task in tasks:
@@ -457,7 +461,13 @@ class Service:
         raise last or RuntimeError("no attempts")
 
     async def classify_frame(self, ctx: CaseContext, model: str, state: str, latest: str) -> dict:
-        step = "jev" if model in JEV_MODELS else "guard" if model == GUARD_MODEL else ("baseline" if model == BASELINE else "nemotron_classifier")
+        step = (
+            "jev"
+            if model in JEV_MODELS
+            else "guard"
+            if model == GUARD_MODEL
+            else ("baseline" if model == BASELINE else "nemotron_classifier")
+        )
         started = time.monotonic()
         try:
             if model == GUARD_MODEL:
@@ -808,7 +818,14 @@ class Service:
             return True if model == BASELINE else health["fast" if model == "nemotron-fast" else "deep"]
 
         kinds = {
-            m: "guard" if m == GUARD_MODEL else "jev" if m in JEV_MODELS else "baseline" if m == BASELINE else "nemotron" for m in ALL_MODELS
+            m: "guard"
+            if m == GUARD_MODEL
+            else "jev"
+            if m in JEV_MODELS
+            else "baseline"
+            if m == BASELINE
+            else "nemotron"
+            for m in ALL_MODELS
         }
         return [{"id": model, "kind": kinds[model], "healthy": healthy(model)} for model in ALL_MODELS]
 

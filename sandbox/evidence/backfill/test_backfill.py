@@ -19,7 +19,16 @@ def result(case="gen-call-1", outcome="caught", tier="dangerous", method="bank_f
         "caught_before_money": True,
         "peak_flags": {"asks_for_code": 0.98, "threatens": 0.1, "claims_authority": 0.7},
     }
-    return {"case_id": case, "model": "jev-latest", "method": method, "channel": "call", "weak": False, "predicted_method": "phantom_hacker", "row": row, **extra}
+    return {
+        "case_id": case,
+        "model": "jev-latest",
+        "method": method,
+        "channel": "call",
+        "weak": False,
+        "predicted_method": "phantom_hacker",
+        "row": row,
+        **extra,
+    }
 
 
 def state(tmp_path, today="2026-11-08"):
@@ -32,7 +41,9 @@ class Store:
 
     def __call__(self, body):
         self.bodies.append(body)
-        return {} if self.rows_written is None else {"rows_written": self.rows_written * len(body["incidents"])}
+        return (
+            {} if self.rows_written is None else {"rows_written": self.rows_written * len(body["incidents"])}
+        )
 
     @property
     def ids(self):
@@ -62,7 +73,13 @@ def test_hours_are_stable_and_within_ninety_days():
 
 @pytest.mark.parametrize(
     "bad",
-    [result(outcome="clear", tier="safe"), result(outcome="no_verdict", tier=None), result(weak=True), result(method="not_a_method"), result(channel="fax")],
+    [
+        result(outcome="clear", tier="safe"),
+        result(outcome="no_verdict", tier=None),
+        result(weak=True),
+        result(method="not_a_method"),
+        result(channel="fax"),
+    ],
 )
 def test_non_incidents_are_skipped(bad):
     assert b.to_incident(bad, "r1", ANCHOR) is None
@@ -72,7 +89,9 @@ def test_no_client_written_summary():
     assert "summary" not in b.to_incident(result(), "r1", ANCHOR)
 
 
-@pytest.mark.parametrize("text", ["call 2145550147", "214-555-0147", "a@b.com", "go to https://x", "visit evil.click now"])
+@pytest.mark.parametrize(
+    "text", ["call 2145550147", "214-555-0147", "a@b.com", "go to https://x", "visit evil.click now"]
+)
 def test_privacy_guard_blocks_sensitive_text(text):
     incident = b.to_incident(result(), "r1", ANCHOR) | {"model": text}
     with pytest.raises(b.PrivacyError):
@@ -96,7 +115,9 @@ def test_corpus_scan_catches_leaked_text_only():
 
 
 def test_incident_ids_are_not_flagged_as_sensitive():
-    b.assert_safe(b.to_incident(result(), "r1", ANCHOR) | {"incident_id": "12345678-1234-5234-9234-123456789012"})
+    b.assert_safe(
+        b.to_incident(result(), "r1", ANCHOR) | {"incident_id": "12345678-1234-5234-9234-123456789012"}
+    )
 
 
 def test_batches_are_capped_at_100(tmp_path):

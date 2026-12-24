@@ -363,7 +363,9 @@ def test_public_runs_hit_a_daily_budget_but_direct_api_does_not(stack, monkeypat
             blocked = await h.client.post("/runs", json=billed, headers=public)
             assert blocked.status_code == 429
             assert "limit" in blocked.json()["error"]
-            local = await h.client.post("/runs", json={"limit": 2, "lanes": 1, "models": ["baseline-rules"]}, headers=public)
+            local = await h.client.post(
+                "/runs", json={"limit": 2, "lanes": 1, "models": ["baseline-rules"]}, headers=public
+            )
             assert local.status_code == 201
             await h.wait(local.json()["id"], ("done",))
             direct = await h.client.post("/runs", json=billed, headers=AUTH)
@@ -413,7 +415,9 @@ def test_finished_runs_are_logged_once_and_never_store_text(stack):
             listed = (await h.client.get("/evidence/incidents?limit=100", headers=AUTH)).json()
             assert listed["items"]
             assert all(item["source"] == "sandbox_synthetic" for item in listed["items"])
-            packet = await h.client.get(f"/evidence/incidents/{listed['items'][0]['incident_id']}", headers=AUTH)
+            packet = await h.client.get(
+                f"/evidence/incidents/{listed['items'][0]['incident_id']}", headers=AUTH
+            )
             assert packet.status_code == 200 and "timeline" in packet.json()
             found = await h.client.get("/evidence/incidents?q=bank", headers=AUTH)
             assert found.status_code == 200
@@ -458,9 +462,14 @@ def live_incident(**change) -> dict:
 def test_store_rejects_personal_data_and_writes_nothing_from_that_batch(stack):
     async def go():
         async with Harness(stack, FakeTransport()) as h:
-            good = await h.client.post("/evidence/incidents", json={"incidents": [live_incident()]}, headers=AUTH)
+            good = await h.client.post(
+                "/evidence/incidents", json={"incidents": [live_incident()]}, headers=AUTH
+            )
             assert good.status_code == 200 and good.json() == {"received": 1, "new": 1}
-            bad = [live_incident(incident_id="b" * 32), live_incident(incident_id="c" * 32, phone="2145550142")]
+            bad = [
+                live_incident(incident_id="b" * 32),
+                live_incident(incident_id="c" * 32, phone="2145550142"),
+            ]
             refused = await h.client.post("/evidence/incidents", json={"incidents": bad}, headers=AUTH)
             assert refused.status_code == 400
             assert "2145550142" not in refused.text

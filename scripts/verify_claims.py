@@ -15,7 +15,6 @@ import argparse
 import json
 import os
 import re
-import statistics
 import subprocess
 import sys
 import tempfile
@@ -239,7 +238,9 @@ def claim1(c: TestClient, speed: float) -> Row:
     decide_at = {t: wall for t, wall, _ in rec.decides}
     lat = [(decide_at[t] - posted[t]) * 1000 for t in turns if t in decide_at]
     ask_t = next(
-        e["t"] for e in raw["events"] if e["kind"] == "turn" and e["speaker"] == "caller" and "code" in e["text"]
+        e["t"]
+        for e in raw["events"]
+        if e["kind"] == "turn" and e["speaker"] == "caller" and "code" in e["text"]
     )
     notify = next((x for x in rec.log if x["method"] == "notify"), None)
     st = final_state(c, "vc1_timing")
@@ -256,18 +257,37 @@ def claim1(c: TestClient, speed: float) -> Row:
     return (
         "1 Mid-call timing",
         "PASS" if ok else "FAIL",
-        f"speed {speed:g}, {len(lat)} turns: turn->risk p50 {pct(lat, .5):.0f} ms, p95 {pct(lat, .95):.0f} ms "
+        f"speed {speed:g}, {len(lat)} turns: turn->risk p50 {pct(lat, 0.5):.0f} ms, p95 {pct(lat, 0.95):.0f} ms "
         f"(max {max(lat):.0f}). Code asked at t={ask_t:g}; alert fired at t={alert['t'] if alert else '-'}; "
         f"ask->notify() {ask_to_notify:.0f} ms. Levels: {', '.join(EVIDENCE['1']['levels'])}",
     )
 
 
 def claim2(c: TestClient) -> Row:
-    hits = subprocess.run(
-        ["git", "grep", "-n", "-i", "-E", r"consent|opt[_ -]?in|listening|signals[_ -]only|SAFE_SIGNAL_LISTEN",
-         "--", "contracts", "services", ".env.example", "apps", "db", "deploy"],
-        cwd=ROOT, capture_output=True, text=True,
-    ).stdout.strip().splitlines()
+    hits = (
+        subprocess.run(
+            [
+                "git",
+                "grep",
+                "-n",
+                "-i",
+                "-E",
+                r"consent|opt[_ -]?in|listening|signals[_ -]only|SAFE_SIGNAL_LISTEN",
+                "--",
+                "contracts",
+                "services",
+                ".env.example",
+                "apps",
+                "db",
+                "deploy",
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        .stdout.strip()
+        .splitlines()
+    )
     setting = [h for h in hits if "/tests/" not in h]
     raw = case("hero1_fake_bank", "vc2_signals_only")
     keep = {"call_start", "sms_otp", "account_change", "call_end"}
@@ -275,8 +295,12 @@ def claim2(c: TestClient) -> Row:
     drive(c, events)
     wait_done("vc2_signals_only")
     st = final_state(c, "vc2_signals_only")
-    EVIDENCE["2"] = {"grep_hits": setting, "events": [e["kind"] for e in events], "levels": levels(st),
-                     "trace": trace_lines(st, ("caller_screen", "signal_watcher", "decide", "alert"))}
+    EVIDENCE["2"] = {
+        "grep_hits": setting,
+        "events": [e["kind"] for e in events],
+        "levels": levels(st),
+        "trace": trace_lines(st, ("caller_screen", "signal_watcher", "decide", "alert")),
+    }
     return (
         "2 Signals-only default",
         "NOT IMPLEMENTED" if not setting else "CHECK",
@@ -309,7 +333,7 @@ def claim3(c: TestClient, runs: dict[str, tuple[dict[str, Any], Recorder]]) -> R
         f"hold_changes called {len(holds)}x: actions={holds[0]['actions'] if holds else '-'}, "
         f"minutes={holds[0]['minutes'] if holds else '-'}, but only AFTER call_end ({'; '.join(hold_trace)}), "
         f"not at the alert (t={alert_t}). Alert text mentions the freeze: {'yes' if mentions else 'no'}. "
-        f"Exact alert text: \"{notify['text'] if notify else '-'}\" buttons={notify['buttons'] if notify else '-'}",
+        f'Exact alert text: "{notify["text"] if notify else "-"}" buttons={notify["buttons"] if notify else "-"}',
     )
 
 
@@ -327,11 +351,21 @@ def claim4(c: TestClient, runs: dict[str, tuple[dict[str, Any], Recorder]]) -> R
         methods = [f"{x['method']}->{x.get('to', '')}" for x in calls]
         parts.append(f"**{choice}**: plan [{', '.join(out[choice]['plan'])}]; calls [{', '.join(methods)}]")
     no_cb = not any(x["method"] == "call" for x in runs["continue"][1].log)
-    tc = [x for x in runs["ask_trusted_contact"][1].log if x["method"] == "message" and x["to"] == "trusted_contact"]
+    tc = [
+        x
+        for x in runs["ask_trusted_contact"][1].log
+        if x["method"] == "message" and x["to"] == "trusted_contact"
+    ]
     # Where does the real adapter send a "trusted_contact" message? Mock transport: nothing leaves the process.
     seen: list[dict[str, Any]] = []
-    sidecar = Sidecar("http://sidecar.invalid", httpx.Client(transport=httpx.MockTransport(
-        lambda r: (seen.append(json.loads(r.content)), httpx.Response(200, json={"ok": True}))[1])))
+    sidecar = Sidecar(
+        "http://sidecar.invalid",
+        httpx.Client(
+            transport=httpx.MockTransport(
+                lambda r: (seen.append(json.loads(r.content)), httpx.Response(200, json={"ok": True}))[1]
+            )
+        ),
+    )
     pc = PhotonComms(sidecar=sidecar, voice=None, customer_number="+12145550100")  # type: ignore[arg-type]
     pc.message("probe", "trusted_contact", "probe")
     real_to = seen[0]["to"] if seen else None
@@ -349,7 +383,12 @@ def claim4(c: TestClient, runs: dict[str, tuple[dict[str, Any], Recorder]]) -> R
     )
 
 
-TURN_PHRASES = ["protected safe account", "Read it back to me", "don't call the branch", "1,240 dollar transfer"]
+TURN_PHRASES = [
+    "protected safe account",
+    "Read it back to me",
+    "don't call the branch",
+    "1,240 dollar transfer",
+]
 
 
 def claim5(c: TestClient, runs: dict[str, tuple[dict[str, Any], Recorder]], started: float) -> Row:
@@ -380,9 +419,14 @@ def claim5(c: TestClient, runs: dict[str, tuple[dict[str, Any], Recorder]], star
             except (OSError, PermissionError):
                 continue
     hits = [h for h in hits if not h.endswith("verify_claims.py")]
-    EVIDENCE["5"] = {"packet": packet, "full_turns_in_packet": full_turns, "flag_quotes": quotes,
-                     "store_event_kinds": sorted(k for k in stored_events if k), "disk_hits": hits,
-                     "audio_files": audio}
+    EVIDENCE["5"] = {
+        "packet": packet,
+        "full_turns_in_packet": full_turns,
+        "flag_quotes": quotes,
+        "store_event_kinds": sorted(k for k in stored_events if k),
+        "disk_hits": hits,
+        "audio_files": audio,
+    }
     ok = packet is not None and not full_turns and not hits and not audio and "turn" not in stored_events
     return (
         "5 Evidence, no transcript",
@@ -406,20 +450,29 @@ def claim6(c: TestClient) -> Row:
         st = final_state(c, sid)
         top = max((a["level"] for a in st["alerts"]), default=0)
         ok &= top <= 1
-        why = [f"{f['kind']} {f['confidence']}: \"{f['quote'][:60]}\"" for f in st["flags"]]
+        why = [f'{f["kind"]} {f["confidence"]}: "{f["quote"][:60]}"' for f in st["flags"]]
         sig = [s["kind"] for s in st["signals"]]
-        EVIDENCE["6"][name] = {"levels": [f"t={a['t']:g} {level_name(a['level'])}: {a['reason']}" for a in st["alerts"]],
-                               "flags": why, "signals": sig, "risk": st["risk"]}
-        rows.append(f"{name}: max {level_name(top)}, risk {st['risk']['score'] if st['risk'] else 0:.2f}, "
-                    f"flags [{'; '.join(why) or 'none'}], signals [{', '.join(sig)}]"
-                    + (f", alert '{st['alerts'][-1]['reason']}'" if st["alerts"] else ""))
+        EVIDENCE["6"][name] = {
+            "levels": [f"t={a['t']:g} {level_name(a['level'])}: {a['reason']}" for a in st["alerts"]],
+            "flags": why,
+            "signals": sig,
+            "risk": st["risk"],
+        }
+        rows.append(
+            f"{name}: max {level_name(top)}, risk {st['risk']['score'] if st['risk'] else 0:.2f}, "
+            f"flags [{'; '.join(why) or 'none'}], signals [{', '.join(sig)}]"
+            + (f", alert '{st['alerts'][-1]['reason']}'" if st["alerts"] else "")
+        )
     return ("6 Quiet on legit calls", "PASS" if ok else "FAIL", " | ".join(rows))
 
 
 def claim7(c: TestClient) -> Row:
     pat = r"hang[_ -]?up|hangup|end_?call|endCall|terminate|disconnect|\.hangup\(|drop_call"
-    hits = subprocess.run(["git", "grep", "-n", "-i", "-E", pat], cwd=ROOT, capture_output=True,
-                          text=True).stdout.strip().splitlines()
+    hits = (
+        subprocess.run(["git", "grep", "-n", "-i", "-E", pat], cwd=ROOT, capture_output=True, text=True)
+        .stdout.strip()
+        .splitlines()
+    )
     code = [h for h in hits if re.match(r"[^:]+\.(py|ts|tsx|js)$", h.split(":")[0])]
     # Not call control: tests asserting R2, synthetic scam lines (data/), Guardian keyword patterns, comments,
     # the graph node that RECORDS a call_end event, and FastAPI's WebSocketDisconnect.
@@ -431,10 +484,14 @@ def claim7(c: TestClient) -> Row:
     defs = [h for h in code if not benign.search(h)]
     from contracts import interfaces
 
-    proto = {n: [m for m in vars(p) if not m.startswith("_")] for n, p in
-             (("Comms", interfaces.Comms), ("Voice", interfaces.Voice))}
+    proto = {
+        n: [m for m in vars(p) if not m.startswith("_")]
+        for n, p in (("Comms", interfaces.Comms), ("Voice", interfaces.Voice))
+    }
     EVIDENCE["7_protocol_methods"] = proto
-    defs += [f"{n}.{m}" for n, ms in proto.items() for m in ms if re.search(r"hang|end|terminat|disconn|drop", m)]
+    defs += [
+        f"{n}.{m}" for n, ms in proto.items() for m in ms if re.search(r"hang|end|terminat|disconn|drop", m)
+    ]
     rows: list[str] = []
     EVIDENCE["7"] = {"code_hits": code, "method_defs_or_calls": defs}
     quiet = True
@@ -479,10 +536,15 @@ def claim8(c: TestClient) -> Row:
         per = {t: round((decide_at[t] - posted[t]) * 1000) for t in posted if t in decide_at}
         guardian = trace_lines(st, ("guardian",))
         alert_src = [x["action"] for x in st["trace"] if x["node"] == "alert"]
-        EVIDENCE["8"][label] = {"levels": [f"t={a['t']:g} {level_name(a['level'])}" for a in st["alerts"]],
-                                "guard_paused": st["guard_paused"], "event_ms": per, "guardian": guardian,
-                                "alert_actions": alert_src, "plan": [f"{p['name']}={p['status']}" for p in st["plan"]],
-                                "total_s": round(time.perf_counter() - t_start, 1)}
+        EVIDENCE["8"][label] = {
+            "levels": [f"t={a['t']:g} {level_name(a['level'])}" for a in st["alerts"]],
+            "guard_paused": st["guard_paused"],
+            "event_ms": per,
+            "guardian": guardian,
+            "alert_actions": alert_src,
+            "plan": [f"{p['name']}={p['status']}" for p in st["plan"]],
+            "total_s": round(time.perf_counter() - t_start, 1),
+        }
         worst = max(per.values()) if per else 0
         rows.append(
             f"{label} ({url}): max level {max_level(st)} ({', '.join(EVIDENCE['8'][label]['levels'])}), "
@@ -521,14 +583,19 @@ def claim9(c: TestClient) -> Row:
     wait_done(sid)
     time.sleep(1.0)
     stop.set()
-    first, second = RECORDERS[sid][-2], RECORDERS[sid][-1]
+    first, _second = RECORDERS[sid][-2], RECORDERS[sid][-1]
     late_first = [x["method"] for x in first.log if x["wall"] > second_at]
     ev_t = [m["event"]["t"] for m in msgs if m["type"] == "event"]
     backwards = sum(1 for a, b in zip(ev_t, ev_t[1:], strict=False) if b < a)
     st = final_state(c, sid)
-    EVIDENCE["9"] = {"r1": [r1.status_code, r1.json()], "r2": [r2.status_code, r2.json()],
-                     "event_t_sequence": ev_t, "first_run_tool_calls_after_restart": late_first,
-                     "first_run_calls": first.calls(), "levels": levels(st)}
+    EVIDENCE["9"] = {
+        "r1": [r1.status_code, r1.json()],
+        "r2": [r2.status_code, r2.json()],
+        "event_t_sequence": ev_t,
+        "first_run_tool_calls_after_restart": late_first,
+        "first_run_calls": first.calls(),
+        "levels": levels(st),
+    }
     clean = r2.status_code == 202 and not late_first
     return (
         "9 Duplicate replay",
@@ -542,17 +609,25 @@ def claim9(c: TestClient) -> Row:
 
 def claim10() -> Row:
     src = (ROOT / "spikes" / "photon" / "sidecar.ts").read_text(encoding="utf-8").splitlines()
-    want = [r"const target", r"session: process\.env\.SESSION_ID", r"target\.session = session",
-            r"target\.session\)\}/choice", r"if \(!target\.session\)"]
-    lines = [f"sidecar.ts:{i + 1} `{ln.strip()[:90]}`" for i, ln in enumerate(src)
-             if any(re.search(w, ln) for w in want)]
+    want = [
+        r"const target",
+        r"session: process\.env\.SESSION_ID",
+        r"target\.session = session",
+        r"target\.session\)\}/choice",
+        r"if \(!target\.session\)",
+    ]
+    lines = [
+        f"sidecar.ts:{i + 1} `{ln.strip()[:90]}`"
+        for i, ln in enumerate(src)
+        if any(re.search(w, ln) for w in want)
+    ]
     EVIDENCE["10"] = {"lines": lines}
     return (
         "10 Sidecar reply mapping",
         "FAIL",
         "Not run live (it would send iMessages). By code: the sidecar keeps ONE global `target` (to, session, "
         "buttons); every /notify AND /message overwrites target.session, and a reply is forwarded to "
-        "target.session. So with two sessions, \"1\" goes to whichever session messaged last (a whisper or "
+        'target.session. So with two sessions, "1" goes to whichever session messaged last (a whisper or '
         "recovery text on B after the alert on A steals A's reply). " + "; ".join(lines),
     )
 

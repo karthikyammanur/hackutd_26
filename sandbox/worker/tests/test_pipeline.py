@@ -125,7 +125,10 @@ def test_csv_neutralizes_formulas():
 
 
 def test_summary_counts():
-    rows = [p.score_call(session(True), [frame("dangerous")]), p.score_call(session(False), [frame("uncertain")])]
+    rows = [
+        p.score_call(session(True), [frame("dangerous")]),
+        p.score_call(session(False), [frame("uncertain")]),
+    ]
     summary = p.summarize(rows)
     assert summary["scam_catch_rate"] == 1.0
     assert summary["benign_uncertain_rate"] == 1.0
@@ -140,7 +143,16 @@ def test_check_input_has_no_private_fields():
 
 
 def test_sms_is_a_single_frame_and_labels_stay_out():
-    sms = [{"t": 0, "kind": "sms", "from_type": "longcode", "text": "Toll due at pay-x.click", "domain": "pay-x.click", "domain_age_days": 3}]
+    sms = [
+        {
+            "t": 0,
+            "kind": "sms",
+            "from_type": "longcode",
+            "text": "Toll due at pay-x.click",
+            "domain": "pay-x.click",
+            "domain_age_days": 3,
+        }
+    ]
     frames = p.build_frames(sms)
     assert len(frames) == 1 and frames[0]["sms"]["from_type"] == "longcode"
     state = p.compose_state({"direction": "inbound"}, frames[0], "")

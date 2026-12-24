@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from classify import parse_guard
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
@@ -14,9 +13,27 @@ import pipeline as p  # noqa: E402
 from taxonomy import METHODS  # noqa: E402
 
 
-def report(model="jev-latest", method="bank_fraud_department", scam=True, tier="dangerous", weak=False, limited=0, predicted=None):
+def report(
+    model="jev-latest",
+    method="bank_fraud_department",
+    scam=True,
+    tier="dangerous",
+    weak=False,
+    limited=0,
+    predicted=None,
+):
     session = {"session_id": "C1", "scam": scam, "scam_type": method, "money_moment_t": None}
-    frames = [{"t": 1, "tier": tier, "p_dangerous": 0.9 if tier == "dangerous" else 0.1, "flags": {"asks_for_code": 0.9}, "delivered": True, "agent_called": False, "agent_ok": True}]
+    frames = [
+        {
+            "t": 1,
+            "tier": tier,
+            "p_dangerous": 0.9 if tier == "dangerous" else 0.1,
+            "flags": {"asks_for_code": 0.9},
+            "delivered": True,
+            "agent_called": False,
+            "agent_ok": True,
+        }
+    ]
     return {
         "frames": 1,
         "decisions": 1,
@@ -47,16 +64,24 @@ def test_jev_method_question_covers_taxonomy():
 
 def test_jev_matrix_parse():
     answers = {name: {"noul": 0.2} for name in p.FLAGS}
-    answers["danger_tier"] = {"choice": "uncertain", "probabilities": {"safe": 0.3, "uncertain": 0.6, "dangerous": 0.1}}
+    answers["danger_tier"] = {
+        "choice": "uncertain",
+        "probabilities": {"safe": 0.3, "uncertain": 0.6, "dangerous": 0.1},
+    }
     answers["scam_method"] = {"choice": "tech_support"}
     parsed = c.parse_jev_matrix({"answers": answers})
     assert parsed["method"] == "tech_support" and parsed["p_uncertain"] == 0.6
 
 
 def test_direct_output_is_validated():
-    good = c.parse_direct('{"tier":"dangerous","p_safe":0.1,"p_uncertain":0.1,"p_dangerous":0.8,"method":"tech_support","flags":["threatens","made_up"]}')
+    good = c.parse_direct(
+        '{"tier":"dangerous","p_safe":0.1,"p_uncertain":0.1,"p_dangerous":0.8,"method":"tech_support","flags":["threatens","made_up"]}'
+    )
     assert good["tier"] == "dangerous" and set(good["flags"]) == {"threatens"}
-    assert c.parse_direct('{"tier":"safe","p_safe":1,"p_uncertain":0,"p_dangerous":0,"method":"nope"}')["method"] is None
+    assert (
+        c.parse_direct('{"tier":"safe","p_safe":1,"p_uncertain":0,"p_dangerous":0,"method":"nope"}')["method"]
+        is None
+    )
     for bad in ('{"tier":"maybe"}', '{"tier":"safe","p_safe":2,"p_uncertain":0,"p_dangerous":0}', "not json"):
         with pytest.raises(ValueError):
             c.parse_direct(bad)
@@ -71,7 +96,13 @@ def test_baseline_is_deterministic_and_sensible():
 
 def test_validate_run_caps():
     assert c.validate_run({"limit": 10, "lanes": 2})["models"] == ["safe-signal-guard"]
-    for bad in ({"limit": 50001}, {"lanes": 129}, {"limit": True}, {"models": ["gpt"]}, {"channels": ["fax"]}):
+    for bad in (
+        {"limit": 50001},
+        {"lanes": 129},
+        {"limit": True},
+        {"models": ["gpt"]},
+        {"channels": ["fax"]},
+    ):
         with pytest.raises(ValueError):
             c.validate_run(bad)
 
@@ -147,8 +178,23 @@ def test_finished_rate_excludes_check_time():
 
 
 def test_parse_guard_validates_the_reply():
-    answer = parse_guard({"tier": "dangerous", "p_dangerous": 0.95, "p_uncertain": 0.0, "flags": {"asks_for_code": 0.8, "made_up": 1.0}})
-    assert answer["tier"] == "dangerous" and answer["method"] is None and answer["flags"] == {"asks_for_code": 0.8}
-    for bad in ({"tier": "fine"}, {"tier": "safe", "p_dangerous": 2, "p_uncertain": 0, "flags": {}}, {"tier": "safe", "p_dangerous": 0, "p_uncertain": 0}):
+    answer = parse_guard(
+        {
+            "tier": "dangerous",
+            "p_dangerous": 0.95,
+            "p_uncertain": 0.0,
+            "flags": {"asks_for_code": 0.8, "made_up": 1.0},
+        }
+    )
+    assert (
+        answer["tier"] == "dangerous"
+        and answer["method"] is None
+        and answer["flags"] == {"asks_for_code": 0.8}
+    )
+    for bad in (
+        {"tier": "fine"},
+        {"tier": "safe", "p_dangerous": 2, "p_uncertain": 0, "flags": {}},
+        {"tier": "safe", "p_dangerous": 0, "p_uncertain": 0},
+    ):
         with pytest.raises(ValueError):
             parse_guard(bad)

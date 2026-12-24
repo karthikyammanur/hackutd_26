@@ -30,7 +30,14 @@ INGEST_TABLE = (
     " model TEXT, incidents_new INTEGER NOT NULL, skipped INTEGER NOT NULL)"
 )
 # One verdict per run, so a run that compares several models doesn't log the same call several times.
-MODEL_PRIORITY = ("safe-signal-guard", "jev-latest", "jev-preview", "nemotron-deep", "nemotron-fast", "baseline-rules")
+MODEL_PRIORITY = (
+    "safe-signal-guard",
+    "jev-latest",
+    "jev-preview",
+    "nemotron-deep",
+    "nemotron-fast",
+    "baseline-rules",
+)
 # With this fixed namespace, a test case seen in many runs is still one incident.
 SANDBOX_NAMESPACE = "sandbox"
 PAGE = 1000
@@ -150,7 +157,13 @@ class EvidenceStore:
                     incident = to_stored_incident(
                         {**row, "weak": bool(row["weak"]), "row": json.loads(row["row"])}, anchor
                     )
-                except (core.ValidationError, backfill.PrivacyError, ValueError, KeyError, TypeError) as error:
+                except (
+                    core.ValidationError,
+                    backfill.PrivacyError,
+                    ValueError,
+                    KeyError,
+                    TypeError,
+                ) as error:
                     log.warning("incident skipped: %s", getattr(error, "reason", type(error).__name__))
                     skipped += 1
                     continue
@@ -222,7 +235,9 @@ class EvidenceStore:
         ids = json.dumps([item["incident_id"] for item in items])
         by_id: dict[str, list] = {}
         for row in self.all(core.SQL_SIGNALS_FOR, ids):
-            by_id.setdefault(row["incident_id"], []).append({"signal": row["signal"], "strength": row["strength"]})
+            by_id.setdefault(row["incident_id"], []).append(
+                {"signal": row["signal"], "strength": row["strength"]}
+            )
         for item in items:
             item["signals"] = by_id.get(item["incident_id"], [])
 
@@ -250,7 +265,8 @@ class EvidenceStore:
         found = rows[0]
         self.attach_signals([found])
         found["timeline"] = self.all(
-            "SELECT seq,t_bucket_s,tier,risk FROM incident_timeline WHERE incident_id=? ORDER BY seq", incident_id
+            "SELECT seq,t_bucket_s,tier,risk FROM incident_timeline WHERE incident_id=? ORDER BY seq",
+            incident_id,
         )
         return reply(found)
 
@@ -260,7 +276,10 @@ class EvidenceStore:
         return (
             200,
             core.to_csv(self.all(sql, *args)),
-            {"content-type": "text/csv", "content-disposition": 'attachment; filename="safe-signal-incidents.csv"'},
+            {
+                "content-type": "text/csv",
+                "content-disposition": 'attachment; filename="safe-signal-incidents.csv"',
+            },
         )
 
     @staticmethod
@@ -293,12 +312,18 @@ class EvidenceStore:
         if path == "/stats/signals":
             query, source = self.stats_params(params, {"from", "to", "source", "method"})
             from_day, to_day = core.stats_range(query, today)
-            extra = ("method", core._enum(query["method"], core.METHOD_FAMILY, "method")) if "method" in query else None
+            extra = (
+                ("method", core._enum(query["method"], core.METHOD_FAMILY, "method"))
+                if "method" in query
+                else None
+            )
             sql, args = core.group_query(["signal"], "rollup_signal_daily", from_day, to_day, source, extra)
             return core.signals_body(self.all(sql, *args), source)
         if path == "/stats/methods":
             query, source = self.stats_params(params, {"from", "to", "source"})
             from_day, to_day = core.stats_range(query, today)
-            sql, args = core.group_query(["method", "family", "tier"], "rollup_daily", from_day, to_day, source)
+            sql, args = core.group_query(
+                ["method", "family", "tier"], "rollup_daily", from_day, to_day, source
+            )
             return core.methods_body(self.all(sql, *args), source)
         return None

@@ -186,10 +186,14 @@ def build_frames(events: list[dict], window_turns: int = WINDOW_TURNS) -> list[d
 def compose_state(session: dict, frame: dict, note: str) -> str:
     if frame.get("sms") is not None:
         sms = frame["sms"]
-        parts = [f"TEXT MESSAGE RECEIVED. Sender type: {sms['from_type']}. Treat the sender as the CALLER in every question."]
+        parts = [
+            f"TEXT MESSAGE RECEIVED. Sender type: {sms['from_type']}. Treat the sender as the CALLER in every question."
+        ]
         if sms.get("domain"):
             age = sms.get("domain_age_days")
-            parts.append(f"LINK IN MESSAGE: {sms['domain']}" + (f" (domain age {age} days)" if age is not None else ""))
+            parts.append(
+                f"LINK IN MESSAGE: {sms['domain']}" + (f" (domain age {age} days)" if age is not None else "")
+            )
         parts.append(frame["latest"])
         return "\n\n".join(parts)
     parts = [f"PHONE CALL IN PROGRESS. Direction: {session['direction']}. Elapsed: {frame['t']} seconds."]
@@ -214,7 +218,11 @@ def parse_jev(body: dict) -> dict:
         if not isinstance(p, (int, float)):
             raise ValueError(f"bad Jev response: {name}")
         flags[name] = float(p)
-    return {"tier": tier["choice"], "p_dangerous": float(tier["probabilities"].get("dangerous", 0.0)), "flags": flags}
+    return {
+        "tier": tier["choice"],
+        "p_dangerous": float(tier["probabilities"].get("dangerous", 0.0)),
+        "flags": flags,
+    }
 
 
 def parse_model_json(text: str) -> dict:
@@ -272,7 +280,9 @@ def score_call(session: dict, frames: list[dict]) -> dict:
         "outcome": outcome,
         "points": points,
         "max_p_dangerous": round(max((f["p_dangerous"] for f in answered), default=0.0), 4),
-        "max_p_unsafe": round(max((f["p_dangerous"] + f.get("p_uncertain", 0.0) for f in answered), default=0.0), 4),
+        "max_p_unsafe": round(
+            max((f["p_dangerous"] + f.get("p_uncertain", 0.0) for f in answered), default=0.0), 4
+        ),
         "first_dangerous_t": first,
         "money_moment_t": money,
         "caught_before_money": None if money is None else (first is not None and first <= money),
@@ -305,7 +315,14 @@ def summarize(rows: list[dict]) -> dict:
         counts: dict[str, int] = {}
         for row in group:
             counts[row["outcome"]] = counts.get(row["outcome"], 0) + 1
-        types.append({"type": name, "calls": len(group), "score": _rate(sum(r["points"] for r in group), len(group)), "outcomes": counts})
+        types.append(
+            {
+                "type": name,
+                "calls": len(group),
+                "score": _rate(sum(r["points"] for r in group), len(group)),
+                "outcomes": counts,
+            }
+        )
     return {
         "calls": len(rows),
         "scams": len(scams),
@@ -353,7 +370,9 @@ def make_marker(row: dict, check: dict | None) -> dict:
         "feedback": check["feedback"] if check else "",
         "improvement": check["improvement"] if check else "",
         "max_p_dangerous": row["max_p_dangerous"],
-        "top_flags": ";".join(k for k, v in sorted(row["peak_flags"].items(), key=lambda x: -x[1]) if v >= 0.5),
+        "top_flags": ";".join(
+            k for k, v in sorted(row["peak_flags"].items(), key=lambda x: -x[1]) if v >= 0.5
+        ),
     }
 
 

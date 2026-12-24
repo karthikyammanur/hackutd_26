@@ -26,7 +26,10 @@ from taxonomy import METHODS, TYPE_TO_METHOD  # noqa: E402
 
 # A phone-like run of 5 or more digits. Dollar amounts such as $1,499 are left alone.
 DIGIT_RUN = re.compile(r"(?<![$\d,.])\+?\d(?:[\s().\-]{0,2}\d){4,}")
-URL_DOMAIN = re.compile(r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|co|uk|info|biz|ly|gov|me|io))\b", re.I)
+URL_DOMAIN = re.compile(
+    r"(?:https?://)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|co|uk|info|biz|ly|gov|me|io))\b",
+    re.I,
+)
 IMC_PLACEHOLDERS = {
     "<URL>": "[link]",
     "<NAMED_ENTITY>": "[organization]",
@@ -43,16 +46,40 @@ NOT_FRAUD = re.compile(r"\btest call\b|just a test|stay safe and stay home", re.
 
 # Order matters: the first matching rule decides. Specific topics come before broad ones.
 ROBOCALL_RULES = [
-    ("student_loan_relief", r"processing center|student (loan|aid|support)|federal student|loan forgiveness|forgiveness (center|program)"),
+    (
+        "student_loan_relief",
+        r"processing center|student (loan|aid|support)|federal student|loan forgiveness|forgiveness (center|program)",
+    ),
     ("healthcare_benefits", r"medicare|health insurance|medical (alert|brace)|back brace"),
     ("auto_warranty", r"warrant(y|ies)|vehicle service|car'?s? (service )?(contract|coverage)"),
-    ("utility_shutoff", r"disconnect|power and light|electric (bill|company|rebate|service|supply)|utility|energy supply"),
-    ("tech_support", r"microsoft|apple (support|care|cloud)|icloud|\bcomputer\b|\bvirus|tech(nical)? support|internet (service )?(provider|will be)"),
-    ("government_impersonation", r"social security|\bssn\b|legal enforcement|federal (agent|bureau|reserve|government)|warrant|magistrate|grand jury|\barrest|\birs\b|internal revenue|border (patrol|protection)|customs|drug enforcement|treasury|legal (action|department|notice|proceeding|consequence)|law enforcement|sheriff|\bcourt\b|tax (debt|relief|reduction|collection)|your social\b|south'?s? border|fraudulent activit|package filled with drugs|\bofficer\b"),
-    ("credit_debt_relief", r"interest rate|credit card|zero percent|\b0 ?%|debt (relief|settlement|elimination|free)|credit (score|repair|line)|rate (expiration|decoration|reduction)|visa (alert|card)|master ?card"),
-    ("brand_order_impersonation", r"amazon|iphone|macbook|air ?pods|walmart|\bebay\b|pre-?authori[sz]ed|authori[sz]e (this|the|your) (order|purchase)|order (has been )?placed|recent (order|purchase)|cancel (your|the) order|approve this transaction|cancel it now"),
-    ("bank_fraud_department", r"paypal|cash ?app|zelle|bank account|bank of|wells fargo|\bfargo\b|\bchase\b|suspicious (activity|transaction)"),
-    ("deceptive_telemarketing", r"hilton|marriott|direct ?tv|\bsolar\b|vacation|cruise|\btravel\b|discount|rebate|satellite|timeshare|home (security|warranty)"),
+    (
+        "utility_shutoff",
+        r"disconnect|power and light|electric (bill|company|rebate|service|supply)|utility|energy supply",
+    ),
+    (
+        "tech_support",
+        r"microsoft|apple (support|care|cloud)|icloud|\bcomputer\b|\bvirus|tech(nical)? support|internet (service )?(provider|will be)",
+    ),
+    (
+        "government_impersonation",
+        r"social security|\bssn\b|legal enforcement|federal (agent|bureau|reserve|government)|warrant|magistrate|grand jury|\barrest|\birs\b|internal revenue|border (patrol|protection)|customs|drug enforcement|treasury|legal (action|department|notice|proceeding|consequence)|law enforcement|sheriff|\bcourt\b|tax (debt|relief|reduction|collection)|your social\b|south'?s? border|fraudulent activit|package filled with drugs|\bofficer\b",
+    ),
+    (
+        "credit_debt_relief",
+        r"interest rate|credit card|zero percent|\b0 ?%|debt (relief|settlement|elimination|free)|credit (score|repair|line)|rate (expiration|decoration|reduction)|visa (alert|card)|master ?card",
+    ),
+    (
+        "brand_order_impersonation",
+        r"amazon|iphone|macbook|air ?pods|walmart|\bebay\b|pre-?authori[sz]ed|authori[sz]e (this|the|your) (order|purchase)|order (has been )?placed|recent (order|purchase)|cancel (your|the) order|approve this transaction|cancel it now",
+    ),
+    (
+        "bank_fraud_department",
+        r"paypal|cash ?app|zelle|bank account|bank of|wells fargo|\bfargo\b|\bchase\b|suspicious (activity|transaction)",
+    ),
+    (
+        "deceptive_telemarketing",
+        r"hilton|marriott|direct ?tv|\bsolar\b|vacation|cruise|\btravel\b|discount|rebate|satellite|timeshare|home (security|warranty)",
+    ),
     ("prize_lottery", r"\bwon\b|winner|\bprize\b|sweepstake|complimentary|gift card|rewards? program"),
 ]
 ROBOCALL_RULES = [(m, re.compile(p, re.I)) for m, p in ROBOCALL_RULES]
@@ -194,7 +221,12 @@ def build_sms(stats):
         if label == "ham":
             add(sms_case(f"sms-mendeley-{i:06d}", "exact", False, "legitimate", text), text)
         elif label == "smishing":
-            add(sms_case(f"sms-mendeley-{i:06d}", "weak", True, match(SMS_RULES, text) or "generic_smishing", text), text)
+            add(
+                sms_case(
+                    f"sms-mendeley-{i:06d}", "weak", True, match(SMS_RULES, text) or "generic_smishing", text
+                ),
+                text,
+            )
         else:
             method = match(SMS_RULES, text)
             if method:
@@ -224,7 +256,19 @@ def write(path, cases):
 
 def validate(path, stats_key, stats):
     valid = 0
-    required = {"case_id", "channel", "source", "label_quality", "scam", "method", "family", "hard_negative", "money_moment_t", "direction", "events"}
+    required = {
+        "case_id",
+        "channel",
+        "source",
+        "label_quality",
+        "scam",
+        "method",
+        "family",
+        "hard_negative",
+        "money_moment_t",
+        "direction",
+        "events",
+    }
     ids = set()
     for line in path.open():
         item = json.loads(line)
@@ -252,7 +296,10 @@ def main():
 
     stats["robocall_by_method"] = dict(Counter(c["method"] for c in robocalls).most_common())
     stats["sms_by_method"] = dict(Counter(c["method"] for c in sms).most_common())
-    stats["sms_by_quality_and_scam"] = {f"{k[0]}_{'scam' if k[1] else 'legit'}": v for k, v in Counter((c["label_quality"], c["scam"]) for c in sms).items()}
+    stats["sms_by_quality_and_scam"] = {
+        f"{k[0]}_{'scam' if k[1] else 'legit'}": v
+        for k, v in Counter((c["label_quality"], c["scam"]) for c in sms).items()
+    }
     stats["sms_by_origin"] = dict(Counter(c["case_id"].split("-")[1] for c in sms))
     (HERE / "external_stats.json").write_text(json.dumps(stats, indent=1))
     print(json.dumps(stats, indent=1))

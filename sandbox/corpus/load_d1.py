@@ -69,7 +69,9 @@ def execute_file(sql_text: str) -> tuple[bool, str]:
         path = Path(handle.name)
     try:
         for attempt in range(3):
-            code, output = wrangler(["d1", "execute", DATABASE, "--remote", "--yes", "--file", str(path)], timeout=280)
+            code, output = wrangler(
+                ["d1", "execute", DATABASE, "--remote", "--yes", "--file", str(path)], timeout=280
+            )
             if code == 0:
                 return True, output
             if any(marker in output.lower() for marker in LIMIT_MARKERS):
@@ -200,7 +202,9 @@ def main() -> int:
                 break
 
     print(f"finished: loaded {loaded} new cases. {stop_reason or 'all files loaded.'}")
-    rows = d1_query("SELECT source, channel, scam, COUNT(*) AS n FROM cases GROUP BY source, channel, scam ORDER BY 1, 2, 3")
+    rows = d1_query(
+        "SELECT source, channel, scam, COUNT(*) AS n FROM cases GROUP BY source, channel, scam ORDER BY 1, 2, 3"
+    )
     print(json.dumps(rows))
     print(f"database_size_mb {database_mb()}")
     return 0

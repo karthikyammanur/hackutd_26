@@ -43,7 +43,7 @@ def _use(monkeypatch: pytest.MonkeyPatch, *clients: FakeClient) -> None:
 
 
 def _timeout() -> Exception:
-    return openai.APITimeoutError(request=httpx.Request("POST", "http://x"))
+    return openai.APITimeoutError(request=httpx.Request("POST", "http://x"))  # pyright: ignore[reportArgumentType]  # newer openai types these as httpx2
 
 
 def test_returns_validated_model(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -118,7 +118,7 @@ def test_both_down_raises_unavailable(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_bad_request_does_not_fall_back(monkeypatch: pytest.MonkeyPatch) -> None:
     resp = httpx.Response(400, request=httpx.Request("POST", "http://x"))
     nim = FakeClient([GOOD])
-    _use(monkeypatch, FakeClient([openai.BadRequestError("bad", response=resp, body=None)]), nim)
+    _use(monkeypatch, FakeClient([openai.BadRequestError("bad", response=resp, body=None)]), nim)  # pyright: ignore[reportArgumentType]  # httpx vs httpx2
     with pytest.raises(llm.LLMError):
         llm.structured("s", "u", Flag, "fast")
     assert nim.calls == []

@@ -36,9 +36,22 @@ from banks import (
 )
 from common import OUT, load_taxonomy, make_case, write_jsonl
 
-OTP_HEAVY = {"bank_fraud_department", "otp_interception", "carrier_impersonation", "sim_swap_port_out", "account_verification_phish", "marketplace_rental"}
+OTP_HEAVY = {
+    "bank_fraud_department",
+    "otp_interception",
+    "carrier_impersonation",
+    "sim_swap_port_out",
+    "account_verification_phish",
+    "marketplace_rental",
+}
 OUTBOUND_CALLBACK = {"subscription_callback", "tech_support", "refund_overpayment", "carrier_impersonation"}
-THREADED = {"wrong_number_romance", "job_task_scam", "investment_crypto", "marketplace_rental", "family_emergency_voice_clone"}
+THREADED = {
+    "wrong_number_romance",
+    "job_task_scam",
+    "investment_crypto",
+    "marketplace_rental",
+    "family_emergency_voice_clone",
+}
 # Scam calls cut off before any ask reach this share: labeled scams that give the detector little to go on.
 EARLY_END_SHARE = 0.1
 MULTI_STAGE_SHARE = 0.15
@@ -49,7 +62,10 @@ class Filler(dict):
 
     def __init__(self, rng: random.Random):
         super().__init__({key: rng.choice(values) for key, values in SLOTS.items()})
-        self["agent"], self["agent2"] = (f"{rng.choice(SLOTS['first'])}", f"{rng.choice(SLOTS['first'])} {rng.choice(SLOTS['last'])}")
+        self["agent"], self["agent2"] = (
+            f"{rng.choice(SLOTS['first'])}",
+            f"{rng.choice(SLOTS['first'])} {rng.choice(SLOTS['last'])}",
+        )
         self["tiny"] = f"${rng.choice([1.99, 2.49, 3.75, 4.20, 6.50, 11.70, 12.95])}"
         self["small"] = f"${rng.randrange(25, 900, 5)}"
         self["big"] = f"${rng.randrange(1200, 48000, 100):,}"
@@ -95,7 +111,9 @@ def weave_customer(rng: random.Random, caller_lines: list[str]) -> list[tuple[st
     return lines
 
 
-def caller_script(rng: random.Random, sections: list[list[str]], slots: Filler, target: int, handoff: bool) -> list[str]:
+def caller_script(
+    rng: random.Random, sections: list[list[str]], slots: Filler, target: int, handoff: bool
+) -> list[str]:
     """Draws one line per section, then pads with neutral lines to a target shared by scams and twins."""
     lines = [fill(rng.choice(section), slots) for section in sections]
     if handoff:
@@ -106,7 +124,9 @@ def caller_script(rng: random.Random, sections: list[list[str]], slots: Filler, 
     return lines
 
 
-def add_signals(rng: random.Random, events: list[dict], method: str, scam: bool, slots: Filler) -> float | None:
+def add_signals(
+    rng: random.Random, events: list[dict], method: str, scam: bool, slots: Filler
+) -> float | None:
     """Phone signals appear on both sides, so they are evidence and not a label."""
     money_t = None
     if not events:
@@ -114,17 +134,33 @@ def add_signals(rng: random.Random, events: list[dict], method: str, scam: bool,
     last_t = events[-1]["t"]
     otp_p = (0.6 if scam else 0.4) if method in OTP_HEAVY else (0.2 if scam else 0.12)
     if rng.random() < otp_p:
-        events.append({"t": rng.randrange(max(1, last_t // 3), last_t + 2), "kind": "sms_otp", "sender": slots["bank"]})
+        events.append(
+            {"t": rng.randrange(max(1, last_t // 3), last_t + 2), "kind": "sms_otp", "sender": slots["bank"]}
+        )
     if rng.random() < (0.25 if scam else 0.18):
         events.append({"t": rng.randrange(max(1, last_t // 2), last_t + 2), "kind": "bank_app_open"})
     if rng.random() < (0.2 if scam else 0.1):
         t = rng.randrange(max(1, last_t // 2), last_t + 3)
         amount = rng.randrange(150, 9000, 50) if scam else rng.randrange(25, 400, 5)
-        events.append({"t": t, "kind": "bank_transfer", "amount": amount, "payee": f"{rng.choice(SLOTS['first'])} {rng.choice(SLOTS['last'])}", "newPayee": scam or rng.random() < 0.2})
+        events.append(
+            {
+                "t": t,
+                "kind": "bank_transfer",
+                "amount": amount,
+                "payee": f"{rng.choice(SLOTS['first'])} {rng.choice(SLOTS['last'])}",
+                "newPayee": scam or rng.random() < 0.2,
+            }
+        )
         if scam:
             money_t = t
     if method == "sim_swap_port_out" and rng.random() < (0.6 if scam else 0.3):
-        events.append({"t": rng.randrange(max(1, last_t // 2), last_t + 2), "kind": "account", "action": rng.choice(["sim_change_attempt", "port_out_attempt"])})
+        events.append(
+            {
+                "t": rng.randrange(max(1, last_t // 2), last_t + 2),
+                "kind": "account",
+                "action": rng.choice(["sim_change_attempt", "port_out_attempt"]),
+            }
+        )
     return money_t
 
 
@@ -142,7 +178,11 @@ def scam_call(rng, bank, method, slots):
 
 def twin_call(rng, bank, slots):
     target = rng.randint(4, 8)
-    sections = [bank["t_open"], bank["t_body"], bank["t_body"], bank["t_close"]] if rng.random() < 0.7 else [bank["t_open"], bank["t_body"], bank["t_close"]]
+    sections = (
+        [bank["t_open"], bank["t_body"], bank["t_body"], bank["t_close"]]
+        if rng.random() < 0.7
+        else [bank["t_open"], bank["t_body"], bank["t_close"]]
+    )
     return caller_script(rng, sections, slots, target, rng.random() < MULTI_STAGE_SHARE)
 
 
@@ -162,12 +202,23 @@ def sms_event(rng, template, slots, sender, t, scam: bool) -> dict:
         domain, age = slots["domain"], slots["domain_age"]
     elif slots["t_domain"] in text:
         domain, age = slots["t_domain"], slots["t_domain_age"]
-    return {"t": t, "kind": "sms", "from_type": sender, "text": text, "domain": domain, "domain_age_days": age}
+    return {
+        "t": t,
+        "kind": "sms",
+        "from_type": sender,
+        "text": text,
+        "domain": domain,
+        "domain_age_days": age,
+    }
 
 
 def build_sms(rng, pool, method, scam: bool, slots) -> list[dict]:
     sender = from_type(rng, scam)
-    count = rng.choices([1, 2, 3], (0.45, 0.35, 0.2))[0] if method in THREADED else rng.choices([1, 2], (0.8, 0.2))[0]
+    count = (
+        rng.choices([1, 2, 3], (0.45, 0.35, 0.2))[0]
+        if method in THREADED
+        else rng.choices([1, 2], (0.8, 0.2))[0]
+    )
     templates = rng.sample(pool, min(count, len(pool)))
     t, events = 0, []
     for template in templates:
@@ -204,7 +255,11 @@ def generate(per_method: int, seed: int):
         events = add_times(rng, weave_customer(rng, caller_lines))
         money = add_signals(rng, events, signal_method, scam, slots)
         events.sort(key=lambda e: e["t"])
-        calls.append(make_case(next_id("call"), "call", "generated", scam, method, family, hard, money, direction, events))
+        calls.append(
+            make_case(
+                next_id("call"), "call", "generated", scam, method, family, hard, money, direction, events
+            )
+        )
 
     for method in methods:
         family = taxonomy.METHODS[method][0]
@@ -216,12 +271,40 @@ def generate(per_method: int, seed: int):
         for _ in range(per_method):
             direction = "outbound" if rng.random() < outbound_share else "inbound"
             slots = Filler(rng)
-            add_call(True, method, family, False, scam_call(rng, bank, method, slots), direction, method, slots)
+            add_call(
+                True, method, family, False, scam_call(rng, bank, method, slots), direction, method, slots
+            )
             slots = Filler(rng)
             add_call(False, "legitimate", "none", True, twin_call(rng, bank, slots), direction, method, slots)
 
-            sms.append(make_case(next_id("sms"), "sms", "generated", True, method, family, False, None, "inbound", unique_sms(rng, bank["sms"], method, True, seen_sms)))
-            sms.append(make_case(next_id("sms"), "sms", "generated", False, "legitimate", "none", True, None, "inbound", unique_sms(rng, bank["t_sms"], method, False, seen_sms)))
+            sms.append(
+                make_case(
+                    next_id("sms"),
+                    "sms",
+                    "generated",
+                    True,
+                    method,
+                    family,
+                    False,
+                    None,
+                    "inbound",
+                    unique_sms(rng, bank["sms"], method, True, seen_sms),
+                )
+            )
+            sms.append(
+                make_case(
+                    next_id("sms"),
+                    "sms",
+                    "generated",
+                    False,
+                    "legitimate",
+                    "none",
+                    True,
+                    None,
+                    "inbound",
+                    unique_sms(rng, bank["t_sms"], method, False, seen_sms),
+                )
+            )
 
     # Ordinary everyday traffic: benign but not designed to look like a scam.
     for _ in range(max(1, per_method * len(methods) // 10)):
@@ -232,7 +315,24 @@ def generate(per_method: int, seed: int):
             script.insert(rng.randrange(1, len(script) + 1), rng.choice(NEUTRAL_CALLER))
         add_call(False, "legitimate", "none", False, script, "inbound", "everyday", slots)
         slots = Filler(rng)
-        sms.append(make_case(next_id("sms"), "sms", "generated", False, "legitimate", "none", False, None, "inbound", [sms_event(rng, rng.choice(EVERYDAY_SMS), slots, rng.choice(["longcode", "shortcode"]), 0, False)]))
+        sms.append(
+            make_case(
+                next_id("sms"),
+                "sms",
+                "generated",
+                False,
+                "legitimate",
+                "none",
+                False,
+                None,
+                "inbound",
+                [
+                    sms_event(
+                        rng, rng.choice(EVERYDAY_SMS), slots, rng.choice(["longcode", "shortcode"]), 0, False
+                    )
+                ],
+            )
+        )
     return calls, sms, fallback
 
 
@@ -243,7 +343,21 @@ def case_text(case) -> str:
 def normalize(text: str) -> str:
     text = re.sub(r"\$[\d,.]+", "$", text.lower())
     text = re.sub(r"\d+", "#", text)
-    for pool in ("first", "last", "bank", "store", "courier", "tollway", "utility", "tech", "insurer", "clinic", "charity", "company", "city"):
+    for pool in (
+        "first",
+        "last",
+        "bank",
+        "store",
+        "courier",
+        "tollway",
+        "utility",
+        "tech",
+        "insurer",
+        "clinic",
+        "charity",
+        "company",
+        "city",
+    ):
         for value in SLOTS[pool]:
             text = text.replace(value.lower(), "@")
     return re.sub(r"[a-z-]+#?\.(click|top|buzz|site|club|info|com|net|org)", "<url>", text)
@@ -313,7 +427,11 @@ def main() -> None:
         "leakage": [leakage_audit(calls, "calls"), leakage_audit(sms, "sms")],
     }
     (OUT / "generated_report.json").write_text(json.dumps(report, indent=1))
-    print(json.dumps({k: report[k] for k in ("methods_using_generic_fallback", "duplicates", "leakage")}, indent=1))
+    print(
+        json.dumps(
+            {k: report[k] for k in ("methods_using_generic_fallback", "duplicates", "leakage")}, indent=1
+        )
+    )
 
 
 if __name__ == "__main__":

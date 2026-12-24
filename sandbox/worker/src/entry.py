@@ -154,7 +154,9 @@ class CaseContext:
             await asyncio.sleep(wait)
 
 
-async def brev_complete(ctx: CaseContext, model: str, system: str, user: str, max_tokens: int, timeout: float = 60) -> str:
+async def brev_complete(
+    ctx: CaseContext, model: str, system: str, user: str, max_tokens: int, timeout: float = 60
+) -> str:
     await ctx.pace_brev()
     ctx.spend()
     try:
@@ -221,7 +223,9 @@ async def ask_direct(ctx: CaseContext, model: str, state: str) -> dict:
     last = None
     for _ in range(2):
         try:
-            return parse_direct(await brev_complete(ctx, model, DIRECT_SYSTEM, f"<case>\n{state}\n</case>", 220))
+            return parse_direct(
+                await brev_complete(ctx, model, DIRECT_SYSTEM, f"<case>\n{state}\n</case>", 220)
+            )
         except BudgetExceeded:
             raise
         except Exception as error:
@@ -265,12 +269,18 @@ async def replay_case(env, case: dict, run: dict, pacer: BrevPacer) -> dict:
                 note = await ask_agent(ctx, note, frame["scrolled_out"])
                 ctx.step("agent", (time.monotonic() - at) * 1000)
             except Exception:
-                agent_ok = False  # keep the old note; the newest turns still reach the classifier verbatim (R4)
+                agent_ok = (
+                    False  # keep the old note; the newest turns still reach the classifier verbatim (R4)
+                )
                 ctx.step("agent", None, error=True)
         state = compose_state(session, frame, note)
-        answers = await asyncio.gather(*(classify_frame(ctx, m, state, frame["latest"]) for m in run["models"]))
+        answers = await asyncio.gather(
+            *(classify_frame(ctx, m, state, frame["latest"]) for m in run["models"])
+        )
         for model, answer in zip(run["models"], answers, strict=True):
-            per_model[model].append({**answer, "t": frame["t"], "agent_called": agent_called, "agent_ok": agent_ok})
+            per_model[model].append(
+                {**answer, "t": frame["t"], "agent_called": agent_called, "agent_ok": agent_ok}
+            )
 
     at = time.monotonic()
     results, decisions = [], 0
@@ -349,7 +359,9 @@ class Lane(DurableObject):
             report = await replay_case(self.env, json.loads(rows[0]["payload"]), run, self.pacer)
             await self.coordinator().report(safe_json({"run_id": run["id"], **report}))
         else:
-            await self.coordinator().report(safe_json({"run_id": run["id"], "case_id": inflight, "missing": True}))
+            await self.coordinator().report(
+                safe_json({"run_id": run["id"], "case_id": inflight, "missing": True})
+            )
         await self.ctx.storage.delete("inflight")
         await self.ctx.storage.setAlarm(now_ms() + 1)
 
@@ -442,7 +454,12 @@ class Runner(DurableObject):
         )
         if not rows:
             return []
-        self.sql.exec("UPDATE runs SET cursor_rand=?, cursor_id=? WHERE id=?", float(rows[-1]["rand"]), rows[-1]["case_id"], run["id"])
+        self.sql.exec(
+            "UPDATE runs SET cursor_rand=?, cursor_id=? WHERE id=?",
+            float(rows[-1]["rand"]),
+            rows[-1]["case_id"],
+            run["id"],
+        )
         return [row["case_id"] for row in rows]
 
     async def report(self, payload: str) -> str:
@@ -481,12 +498,20 @@ class Runner(DurableObject):
         absorb_report(live, report, self.elapsed(run))
         self.sql.exec("UPDATE runs SET last_report_ms=? WHERE id=?", now_ms(), run_id)
         if live["rate_streak"] >= RATE_STREAK_PAUSE:
-            self.fail_run(run_id, f"Auto-paused: {live['rate_streak']} cases in a row hit rate limits. POST /runs/{run_id}/resume to continue.")
+            self.fail_run(
+                run_id,
+                f"Auto-paused: {live['rate_streak']} cases in a row hit rate limits. POST /runs/{run_id}/resume to continue.",
+            )
         self.persist_live(run_id)
         return "ok"
 
     def fail_run(self, run_id: str, error: str) -> None:
-        self.sql.exec("UPDATE runs SET status='failed', error=?, finished_ms=? WHERE id=? AND status='running'", error, now_ms(), run_id)
+        self.sql.exec(
+            "UPDATE runs SET status='failed', error=?, finished_ms=? WHERE id=? AND status='running'",
+            error,
+            now_ms(),
+            run_id,
+        )
 
     async def lane_finished(self, payload: str) -> str:
         run_id = json.loads(payload)["run_id"]
@@ -531,7 +556,12 @@ class Runner(DurableObject):
 
         done, total = int(run["check_done"]), int(run["check_total"])
         if done < total:
-            batch = self.query("SELECT * FROM check_queue WHERE run_id=? AND seq>=? ORDER BY seq LIMIT ?", run_id, done, CHECK_PER_ALARM)
+            batch = self.query(
+                "SELECT * FROM check_queue WHERE run_id=? AND seq>=? ORDER BY seq LIMIT ?",
+                run_id,
+                done,
+                CHECK_PER_ALARM,
+            )
             await asyncio.gather(*(self.check_one(run_id, item) for item in batch))
             self.sql.exec("UPDATE runs SET check_done=? WHERE id=?", done + len(batch), run_id)
             if run_id in self.live_cache:
@@ -541,7 +571,12 @@ class Runner(DurableObject):
         self.finish(run)
 
     async def check_one(self, run_id: str, item: dict) -> None:
-        stored = self.query("SELECT row FROM results WHERE run_id=? AND case_id=? AND model=?", run_id, item["case_id"], item["model"])
+        stored = self.query(
+            "SELECT row FROM results WHERE run_id=? AND case_id=? AND model=?",
+            run_id,
+            item["case_id"],
+            item["model"],
+        )
         row = json.loads(stored[0]["row"])
         started = time.monotonic()
         check = None
@@ -566,7 +601,12 @@ class Runner(DurableObject):
             hist_add(hist, (time.monotonic() - started) * 1000)
             step_add(live, "check", 1, int(check is None), hist if check else {})
         marker = {**make_marker(row, check), "model": item["model"]}
-        self.sql.exec("INSERT OR REPLACE INTO markers (run_id, seq, data) VALUES (?, ?, ?)", run_id, int(item["seq"]), safe_json(marker))
+        self.sql.exec(
+            "INSERT OR REPLACE INTO markers (run_id, seq, data) VALUES (?, ?, ?)",
+            run_id,
+            int(item["seq"]),
+            safe_json(marker),
+        )
 
     def finish(self, run: dict) -> None:
         run_id = run["id"]
@@ -630,7 +670,9 @@ class Runner(DurableObject):
         if path == "/runs" and method == "POST":
             return await self.start(request)
 
-        match = re.fullmatch(r"/runs/([\w-]+)(/live|/rescore|/markers\.json|/markers\.csv|/cancel|/resume)?", path)
+        match = re.fullmatch(
+            r"/runs/([\w-]+)(/live|/rescore|/markers\.json|/markers\.csv|/cancel|/resume)?", path
+        )
         if not match:
             return json_response({"error": "Not found"}, 404)
         run_id, action = match.group(1), match.group(2)
@@ -640,11 +682,16 @@ class Runner(DurableObject):
 
         if action == "/live" and method == "GET":
             live = self.live_for(run)
-            return json_response(live_view(run, live, self.lanes_active(run), await self.brev_status(), self.elapsed(run)))
+            return json_response(
+                live_view(run, live, self.lanes_active(run), await self.brev_status(), self.elapsed(run))
+            )
         if action is None and method == "GET":
             live = self.live_for(run)
             view = live_view(run, live, self.lanes_active(run), await self.brev_status(), self.elapsed(run))
-            return json_response({k: v for k, v in view.items() if k not in ("recent", "timeline")} | {"config": json.loads(run["config"])})
+            return json_response(
+                {k: v for k, v in view.items() if k not in ("recent", "timeline")}
+                | {"config": json.loads(run["config"])}
+            )
         if action == "/rescore" and method == "POST":
             return await self.rescore(run_id, request)
         if action == "/markers.json" and method == "GET":
@@ -652,12 +699,17 @@ class Runner(DurableObject):
         if action == "/markers.csv" and method == "GET":
             return Response(
                 markers_csv(self.markers(run_id)),
-                headers={"content-type": "text/csv", "content-disposition": f'attachment; filename="{run_id}-markers.csv"'},
+                headers={
+                    "content-type": "text/csv",
+                    "content-disposition": f'attachment; filename="{run_id}-markers.csv"',
+                },
             )
         if action == "/cancel" and method == "POST":
             cancelled = run["status"] in ("running", "checking")
             if cancelled:
-                self.sql.exec("UPDATE runs SET status='cancelled', finished_ms=? WHERE id=?", now_ms(), run_id)
+                self.sql.exec(
+                    "UPDATE runs SET status='cancelled', finished_ms=? WHERE id=?", now_ms(), run_id
+                )
                 if run_id in self.live_cache:
                     self.persist_live(run_id, force=True)
                 await self.ctx.storage.deleteAlarm()
@@ -667,14 +719,19 @@ class Runner(DurableObject):
         return json_response({"error": "Not found"}, 404)
 
     def markers(self, run_id: str) -> list[dict]:
-        return [json.loads(r["data"]) for r in self.query("SELECT data FROM markers WHERE run_id=? ORDER BY seq", run_id)]
+        return [
+            json.loads(r["data"])
+            for r in self.query("SELECT data FROM markers WHERE run_id=? ORDER BY seq", run_id)
+        ]
 
     async def corpus(self):
         if self.corpus_cache and time.monotonic() - self.corpus_at < CORPUS_TTL_S:
             return json_response(self.corpus_cache)
         out = {"total": 0}
         for key in ("channel", "source", "family", "method", "label_quality"):
-            rows = await d1_all(self.env, f"SELECT {key} AS name, COUNT(*) AS n FROM cases GROUP BY {key} ORDER BY n DESC")
+            rows = await d1_all(
+                self.env, f"SELECT {key} AS name, COUNT(*) AS n FROM cases GROUP BY {key} ORDER BY n DESC"
+            )
             out[f"by_{key}"] = {row["name"]: int(row["n"]) for row in rows}
         out["total"] = sum(out["by_channel"].values())
         self.corpus_cache, self.corpus_at = out, time.monotonic()
@@ -689,7 +746,11 @@ class Runner(DurableObject):
                 {
                     "id": model,
                     "kind": "jev" if model in JEV_MODELS else "baseline" if model == BASELINE else "nemotron",
-                    "healthy": jev_ok if model in JEV_MODELS else True if model == BASELINE else health["fast" if model == "nemotron-fast" else "deep"],
+                    "healthy": jev_ok
+                    if model in JEV_MODELS
+                    else True
+                    if model == BASELINE
+                    else health["fast" if model == "nemotron-fast" else "deep"],
                 }
                 for model in ALL_MODELS
             ]
@@ -727,7 +788,12 @@ class Runner(DurableObject):
         return json_response({"id": run_id, "total": total, "lanes": lanes, "available": available}, 201)
 
     async def launch_lanes(self, run_id: str, config: dict, lanes: int) -> None:
-        run = {"id": run_id, "models": config["models"], "lanes": lanes, "window_turns": config["window_turns"]}
+        run = {
+            "id": run_id,
+            "models": config["models"],
+            "lanes": lanes,
+            "window_turns": config["window_turns"],
+        }
 
         async def launch(index: int):
             stub = self.env.LANE.getByName(f"{run_id}:{index}")
@@ -743,7 +809,11 @@ class Runner(DurableObject):
         config = json.loads(run["config"])
         live = self.live_for(run)
         live["rate_streak"] = 0
-        self.sql.exec("UPDATE runs SET status='running', error='', finished_ms=0, lanes_done=0, last_report_ms=? WHERE id=?", now_ms(), run["id"])
+        self.sql.exec(
+            "UPDATE runs SET status='running', error='', finished_ms=0, lanes_done=0, last_report_ms=? WHERE id=?",
+            now_ms(),
+            run["id"],
+        )
         await self.launch_lanes(run["id"], config, int(run["lanes"]))
         await self.ctx.storage.setAlarm(now_ms() + 30000)
         return json_response({"resumed": True})
@@ -765,18 +835,31 @@ class Runner(DurableObject):
                 run_id,
             )
 
-        families = {r["method"]: r["family"] for r in self.query("SELECT DISTINCT method, family FROM results WHERE run_id=?", run_id)}
-        by_method = [{**item, "family": families.get(item["method"], "unknown")} for item in rescored_rows(grouped("method"), "method")]
+        families = {
+            r["method"]: r["family"]
+            for r in self.query("SELECT DISTINCT method, family FROM results WHERE run_id=?", run_id)
+        }
+        by_method = [
+            {**item, "family": families.get(item["method"], "unknown")}
+            for item in rescored_rows(grouped("method"), "method")
+        ]
         return json_response(
             {
-                "thresholds": {"dangerous_threshold": dangerous, "uncertain_threshold": uncertain, "require_hard_flag": bool(hard)},
+                "thresholds": {
+                    "dangerous_threshold": dangerous,
+                    "uncertain_threshold": uncertain,
+                    "require_hard_flag": bool(hard),
+                },
                 "by_method": by_method,
                 "by_model": rescored_rows(grouped("model"), "model"),
             }
         )
 
     def lessons(self) -> dict:
-        runs = [r["run_id"] for r in self.query("SELECT DISTINCT run_id FROM failure_log ORDER BY ts DESC LIMIT 5")]
+        runs = [
+            r["run_id"]
+            for r in self.query("SELECT DISTINCT run_id FROM failure_log ORDER BY ts DESC LIMIT 5")
+        ]
         repeat = []
         if runs:
             marks = ",".join("?" * len(runs))
@@ -794,7 +877,14 @@ class Runner(DurableObject):
             key = (marker["marker"], marker["call_type"], marker["outcome"])
             entry = counts.setdefault(
                 key,
-                {"marker": key[0], "method": key[1], "outcome": key[2], "count": 0, "improvement": marker["improvement"], "feedback": marker["feedback"]},
+                {
+                    "marker": key[0],
+                    "method": key[1],
+                    "outcome": key[2],
+                    "count": 0,
+                    "improvement": marker["improvement"],
+                    "feedback": marker["feedback"],
+                },
             )
             entry["count"] += 1
         return {

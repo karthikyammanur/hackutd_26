@@ -221,7 +221,9 @@ async def simulate_scam() -> dict[str, Any]:
         raise HTTPException(409, "No real call is running. Place one first.")
     sid, t = live.session_id, live.last_t
     live.submit(SmsOtp(session_id=sid, t=t, source=Source.system, sender_type="bank_shortcode"))
-    live.submit(AccountChange(session_id=sid, t=t, source=Source.system, action="sim_change", status="attempted"))
+    live.submit(
+        AccountChange(session_id=sid, t=t, source=Source.system, action="sim_change", status="attempted")
+    )
     live.submit(Turn(session_id=sid, t=t, source=Source.system, speaker="customer", text="4 8 1 5 1 6"))
     return {"accepted": True, "session_id": sid, "t": t}
 

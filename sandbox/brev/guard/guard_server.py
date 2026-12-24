@@ -48,23 +48,37 @@ class Models:
         self.model = AutoModelForSequenceClassification.from_pretrained(MODEL_DIR).half().cuda().eval()
         flag_model = GLiClassModel.from_pretrained(FLAG_MODEL, torch_dtype=torch.float16)
         flag_tokenizer = AutoTokenizer.from_pretrained(FLAG_MODEL)
-        self.flags = ZeroShotClassificationPipeline(flag_model, flag_tokenizer, classification_type="multi-label", device="cuda:0", progress_bar=False)
+        self.flags = ZeroShotClassificationPipeline(
+            flag_model, flag_tokenizer, classification_type="multi-label", device="cuda:0", progress_bar=False
+        )
 
     @torch.inference_mode()
     def score(self, states: list[str]) -> list[dict]:
         texts = [conversation_of(state) for state in states]
-        encoded = self.tokenizer(texts, truncation=True, max_length=MAX_LENGTH, padding=True, return_tensors="pt").to("cuda")
+        encoded = self.tokenizer(
+            texts, truncation=True, max_length=MAX_LENGTH, padding=True, return_tensors="pt"
+        ).to("cuda")
         danger = torch.softmax(self.model(**encoded).logits, 1)[:, 1].tolist()
         flag_rows = self.flags(texts, list(FLAG_LABELS.values()), threshold=0.0, batch_size=len(texts))
         results = []
-        for probability, row in zip(danger, flag_rows):
+        for probability, row in zip(danger, flag_rows):  # noqa: B905
             by_label = {item["label"]: item["score"] for item in row}
-            tier = "dangerous" if probability >= DANGEROUS_AT else "uncertain" if probability >= UNCERTAIN_AT else "safe"
+            tier = (
+                "dangerous"
+                if probability >= DANGEROUS_AT
+                else "uncertain"
+                if probability >= UNCERTAIN_AT
+                else "safe"
+            )
             results.append(
                 {
                     "tier": tier,
                     "p_dangerous": probability,
-                    "p_uncertain": 0.0 if tier == "dangerous" else max(0.0, 1.0 - probability) if tier == "uncertain" else 0.0,
+                    "p_uncertain": 0.0
+                    if tier == "dangerous"
+                    else max(0.0, 1.0 - probability)
+                    if tier == "uncertain"
+                    else 0.0,
                     "flags": {flag: by_label.get(label, 0.0) for flag, label in FLAG_LABELS.items()},
                 }
             )
@@ -93,7 +107,7 @@ async def batcher():
                 break
         try:
             results = await asyncio.to_thread(models.score, [state for state, _ in batch])
-            for (_, future), result in zip(batch, results):
+            for (_, future), result in zip(batch, results):  # noqa: B905
                 future.set_result(result)
         except Exception as error:  # a bad batch must not stop the loop
             for _, future in batch:
