@@ -1,0 +1,3 @@
+# Generated TypeScript and shell scripts must stay LF, or checks/check.sh fails on Windows.
+apps/web/src/contracts.ts text eol=lf
+*.sh text eol=lf
